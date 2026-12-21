@@ -22,7 +22,19 @@ def plan_request(data: dict) -> dict:
     search = {"astar": astar, "bfs": bfs}.get(backend)
     if search is None:
         return {"schema_version": 2, "status": "invalid", "diagnostics": [{"code": "ALGORITHM", "message": "algorithm must be astar or bfs"}]}
-    result = search(field, state, goals)
+    # A corner has no legal approach from behind in either direction.
+    trapped = []
+    for cap in state["active_caps"]:
+        x, y = field.xy(cap["node"])
+        if (x in (0, field.columns - 1) and y in (0, field.rows - 1)
+                and cap["node"] not in goals):
+            trapped.append(cap["node"])
+    if trapped:
+        result = {"status": "no_plan", "expanded": 0, "trapped": trapped}
+    else:
+        result = search(field, state, goals)
+    if data.get("simulation_only") is True:
+        result["simulation_only"] = True
     barriers = []
     for index, action in enumerate(result.get("actions", []), 1):
         if action.get("pushed_cap"):

@@ -16,8 +16,10 @@ def validate_plan_request(data: dict) -> list[dict]:
     if not isinstance(robots, list) or not 1 <= len(robots) <= 3:
         issues.append({"code": "ROBOT_COUNT", "message": "Configure one to three Pocketbots"})
         robots = []
-    if not isinstance(caps, list) or len(caps) > 4:
-        issues.append({"code": "ACTIVE_CAP_LIMIT", "message": "At most four caps may be active on the field"})
+    # Only the web simulator can preview an entire eight-cap run at once.
+    limit = 8 if data.get("simulation_only") is True else 4
+    if not isinstance(caps, list) or len(caps) > limit:
+        issues.append({"code": "ACTIVE_CAP_LIMIT", "message": f"At most {limit} caps may be active on the field"})
         caps = []
     remaining = data.get("remaining_caps", 0)
     if not isinstance(remaining, int) or not 0 <= remaining <= 8 - len(caps):

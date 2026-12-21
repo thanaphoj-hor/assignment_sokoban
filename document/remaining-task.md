@@ -19,18 +19,23 @@ This list tracks the repository against [requirement.md](requirement.md) and [de
 
 ## Planner v2 Implementation Checkpoint — 2026-12-20
 
-This checkpoint was added after the latest review of `pocketbot_path_planner_v2`. “Implemented” below means present in the v2 software prototype; it does not mean verified on the physical field or robot.
+This checkpoint was added after the latest review of `pocketbot_path_planner_v2`. “Implemented” below means present in the v2 software prototype; it does not mean verified on the physical field or robot. By an equal-weight count of the 16 v2 checkpoint rows, 9 are implemented and 7 remain open (about 56% checklist coverage). This is a rough prototype-scope estimate, not a measure of engineering effort or end-to-end assignment completion.
 
 ### Implemented in v2
 
 | Area | Current implementation | Evidence |
 |---|---|---|
 | Field selection | UI and Python service expose the 3 × 4 and 3 × 5 field variants, with node labels and graph rendering. | `pocketbot_path_planner_v2/path_planner/src/pocketbot_planner/domain/field.py`, `web/app.js` |
-| Pocketbot setup | Planner accepts one to three Pocketbots and displays configured IDs, headings, and QR tags. | `web/index.html`, `web/app.js` |
-| Cap constraints | API validates up to four active caps and up to eight active plus waiting caps; goal count must match active caps. | `domain/validation.py` |
+| Pocketbot setup | Planner accepts one to three Pocketbots and displays configured IDs, headings, and ArUco markers. | `web/index.html`, `web/app.js` |
+| Cap constraints | Normal requests allow four active caps. The web preview explicitly sets `simulation_only` and can plan up to eight caps. Both modes require one distinct goal per active cap and at most eight total caps. | `domain/validation.py` |
 | Pocketbot movement | Search offers A* (`h = 0`) and BFS over forward, left, and right actions; no reverse action is generated. | `algorithms/search.py`, `domain/transitions.py` |
 | Petoi simulation | Expanded outer grid, editable `pNN` start node, simulated cap refill and pickup/place recovery are represented in the UI. Recovery tests candidate cap placements and replans Pocketbot from a feasible candidate. | `web/app.js` |
 | Playback controls | Play/Pause, Step Back, Step Forward, and Reset control the combined playback simulation. Petoi actions appear in the same sequence, in red. Playback completion keeps the final positions visible. | `web/app.js`, `web/styles.css` |
+| Webcam field capture | Browser webcam selection, live view, stop, and still capture are available. Camera frames remain in browser memory. | `web/index.html`, `web/app.js`, `web/styles.css` |
+| Field-only camera view | A realtime tab uses manual four-corner mapping, highlights the selected area in light blue, classifies the 3 × 4 or 3 × 5 pattern by template matching, and overlays the graph on the rectified field. | `web/index.html`, `web/app.js`, `web/styles.css` |
+| Camera state in Field and plan | The live graph and camera views share confirmed cap nodes and headings. The browser reads the three printed Pocketbot tags and ArUco `DICT_4X4_50` IDs 20–22. Petoi uses ArUco ID 10 or the printed tag from `tags.docx` (image 7) mapped to logical ID 10. A labeled simulated start applies when no tag has been seen. Green goal outlines follow the entered nodes. Simulation snapshots remain separate from camera observations. | `web/index.html`, `web/app.js`, `web/vision.js` |
+| Petoi virtual field | A one-node perimeter extends the calibrated A3 grid. The live webcam projects the outer nodes onto the table. The virtual view shows which nodes lie outside the camera frame and maps Petoi to a p-number and heading. | `web/petoi-field.js`, `web/app.js` |
+| Manual instructions | Next step names the robot, heading, route and cap movement. The guide and current arrows turn green when the camera confirms the expected pose and any cap destination. The operator advances each step and confirms Petoi grip and release manually. | `web/instructions.js`, `web/app.js` |
 | Recent recovery fix | Petoi candidate placement no longer excludes goal nodes; a cap may be carried onto an unoccupied goal when that enables a valid Pocketbot plan. | `web/app.js` recovery candidate filter |
 
 ### Still open for v2 and integration
@@ -43,7 +48,8 @@ This checkpoint was added after the latest review of `pocketbot_path_planner_v2`
 | P0 | Replace simulated Petoi and Pocketbot motion with camera-verified state, real Petoi control, EEPROM plan loading, and direct IR coordination. | Ostfalia (vision/Petoi) + NTNU (Pocketbot/IR), jointly integrated | Hardware demo verifies pickup/place, pushes, barriers, timeout hold, and safe resume. |
 | P1 | Add repeatable software checks for field variants, invalid input, push legality, recovery candidate selection, refill limits, and playback stepping/backtracking. | Joint: Ostfalia + NTNU | Automated checks pass for documented representative cases. |
 | P1 | Define Reset semantics for a complete task run, including whether cap, goal, refill, and robot state return to the phase-start snapshot or user-entered setup. | Joint: Ostfalia + NTNU | Design decision documented and reflected in the UI. |
-| P1 | Validate field clearance, marker placement/visibility, camera calibration, cap geometry detection, and Petoi reach on the real A3 setup. | Ostfalia, with NTNU field/robot review | Measurements and real-camera evidence recorded for both patterns. |
+| P1 | Calibrate the captured webcam image to the A3 field and use it for field-boundary/grid detection. Live view and manual field mapping are present, but accurate A3 millimetre calibration and validation of the perspective transform are still needed. | Ostfalia, with NTNU field/robot review | Captured frames map reliably to both field patterns at known scale. |
+| P1 | Tune and validate marker heading, cap geometry detection, field-to-node mapping, and false-positive handling on real webcam footage and the physical A3 setup. | Ostfalia, with NTNU field/robot review | Robot IDs/headings and cap nodes remain stable across representative camera angles, lighting, both field patterns, and temporary occlusion. |
 
 The older workstream tables below continue to describe outstanding work in the legacy repository paths and hardware integration. The v2 checkpoint above records prototype progress without closing those legacy or hardware tasks.
 

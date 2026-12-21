@@ -1,0 +1,1 @@
+Detector and DICT_4X4_50 modules from [js-aruco3 v3.0.0](https://github.com/danielpaul/js-aruco3/tree/b96fcb83cead1b0d72d06e3758ac7c46218a2c7b). Files are served locally as ES modules. See LICENSE.txt and THIRD-PARTY-NOTICES.md.

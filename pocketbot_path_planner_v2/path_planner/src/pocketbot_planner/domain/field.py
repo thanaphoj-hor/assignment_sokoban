@@ -1,9 +1,4 @@
-"""Supported A3 field graph definitions.
-
-Current topology is a first-pass orthogonal graph with 3 rows and 4 or 5
-columns. Verify node/edge coordinates against the printed templates before
-using it for physical robot plans.
-"""
+"""Supported A3 field graph definitions derived from the printed patterns."""
 from dataclasses import dataclass
 
 
@@ -27,13 +22,16 @@ class Field:
 
     def xy(self, node: str) -> tuple[int, int]:
         value = int(node[1:])
-        # The portrait field presents each index column vertically. Keep the
-        # graph coordinates aligned with the rendered map: E is right, S down.
-        return value // self.columns, value % self.columns
+        # Node IDs move left-to-right within each horizontal row.
+        return value % self.columns, value // self.columns
 
 
-def _make(field_id: str, columns: int) -> Field:
-    rows = 3
+def _make(field_id: str, cell_rows: int) -> Field:
+    # The printed pattern size counts cells: 3 across and 4 or 5 vertically.
+    # The graph has one more node line in each dimension: 4 across and 5 or 6
+    # vertically. Node IDs follow the printed view: left-to-right, then top-to-bottom.
+    rows = cell_rows + 1
+    columns = 4
     nodes = tuple(f"n{i:02d}" for i in range(rows * columns))
     edges = []
     for y in range(rows):
@@ -43,9 +41,8 @@ def _make(field_id: str, columns: int) -> Field:
                 edges.append((here, f"n{y * columns + x + 1:02d}"))
             if y + 1 < rows:
                 edges.append((here, f"n{(y + 1) * columns + x:02d}"))
-    # Goals are on the visually bottom row of the portrait map (last index in
-    # each vertical node column), e.g. n03, n07, n11 for the 3x4 field.
-    goals = tuple(f"n{row * columns + columns - 1:02d}" for row in range(rows))
+    # Goals are the four nodes on the bottom edge of the portrait map.
+    goals = tuple(f"n{(rows - 1) * columns + x:02d}" for x in range(columns))
     return Field(field_id, rows, columns, nodes, tuple(edges), goals)
 
 

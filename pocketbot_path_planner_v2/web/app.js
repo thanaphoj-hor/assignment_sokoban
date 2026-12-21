@@ -10,7 +10,9 @@ const detector = new Detector({dictionary});
 const pocketbotIds = new Set([20, 21, 22]);
 let mappedRobots = [];
 
-const API = window.POCKETBOT_API || 'http://127.0.0.1:8765';
+// Use the backend serving this page, including when testing on a second port.
+const staticPreview = location.protocol === 'file:' || ['5500', '8000'].includes(location.port);
+const API = window.POCKETBOT_API || (staticPreview ? 'http://127.0.0.1:8765' : location.origin);
 const $ = (id) => document.getElementById(id);
 let fieldData = null;
 let lastResult = null;
@@ -1261,13 +1263,15 @@ function showResult(data, allowPetoiRecovery = true, initial = requestBody()) {
   const barriers = data.barriers || [];
   const field=fieldData.fields.find(f=>f.field_id===initial.field_id);
   const moves=pocketbotSteps(initial.robots,actions,field.columns);
-  const noPlanMessage = data.status === 'no_plan'
+  const noPlanMessage = data.status === 'limit'
+    ? `Search stopped after ${data.expanded.toLocaleString('en-US')} states. A route may still exist. Try a smaller phase.`
+    : data.status === 'no_plan'
     ? 'Petoi checked free field nodes, including goal nodes, but one cap move was not enough to create a valid Pocketbot route. Check the goals and occupied nodes, or reposition another cap.'
     : '';
   $('result').innerHTML = `<div class="row g-2 mb-3"><div class="col-4"><div class="result-code"><div class="small text-secondary">Actions</div><strong>${actions.length+petoiActionSequence.length}</strong></div></div><div class="col-4"><div class="result-code"><div class="small text-secondary">Push barriers</div><strong>${barriers.length}</strong></div></div><div class="col-4"><div class="result-code"><div class="small text-secondary">Expanded</div><strong>${data.expanded ?? 0}</strong></div></div></div>
     ${data.note ? `<div class="alert alert-info py-2">${data.note}</div>` : ''}
     ${noPlanMessage ? `<div class="alert alert-warning py-2">${noPlanMessage}</div>` : ''}
-    ${actions.length || petoiActionSequence.length ? `<div class="small fw-semibold mb-2">Action sequence</div><ol class="small ps-4">${petoiActionSequence.map((action,i)=>`<li class="petoi-action">${action}</li>`).join('')}${moves.map(m=>`<li>Pocketbot ${m.id} · ${m.turn ? `Turn ${m.turn<0?'left':'right'} at ${m.from}` : `${m.from} → ${m.to}`} · Face ${m.facing}${m.capTo ? ` · Push cap ${m.to} → ${m.capTo}` : ''}</li>`).join('')}</ol>` : data.status !== 'no_plan' ? '<p class="text-secondary">No actions required for this state.</p>' : ''}
+    ${actions.length || petoiActionSequence.length ? `<div class="small fw-semibold mb-2">Action sequence</div><ol class="small ps-4">${petoiActionSequence.map((action,i)=>`<li class="petoi-action">${action}</li>`).join('')}${moves.map(m=>`<li>Pocketbot ${m.id} · ${m.turn ? `Turn ${m.turn<0?'left':'right'} at ${m.from}` : `${m.from} → ${m.to}`} · Face ${m.facing}${m.capTo ? ` · Push cap ${m.to} → ${m.capTo}` : ''}</li>`).join('')}</ol>` : data.status === 'planned' ? '<p class="text-secondary">No actions required for this state.</p>' : ''}
     ${barriers.length ? `<div class="small fw-semibold">Recovery barriers</div><ul class="small">${barriers.map(b=>`<li>After action ${b.after_action}: wait for vision check (${b.required_robot_ids.join(', ')})</li>`).join('')}</ul>` : ''}`;
   drawBoard();
   if (data.status==='planned' && !petoiRecoveryInProgress) playPlan(actions,initial);

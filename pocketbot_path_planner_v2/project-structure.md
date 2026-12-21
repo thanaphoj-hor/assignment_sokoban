@@ -10,7 +10,7 @@ The three named choices do not solve the same problem, so the UI should explain 
 
 | Choice | Role | Strength | Limitation / fit |
 | --- | --- | --- | --- |
-| A* | Search for cap-push and robot action plans on the selected field graph | Can search larger state spaces efficiently when its heuristic is valid and admissible | Needs a carefully designed heuristic for the non-rectangular A3 patterns, caps and multiple robots. |
+| A* | Search for cap-push and robot action plans on the selected field graph | Can search larger state spaces efficiently when its heuristic is valid and admissible | Uses minimum total push distance to distinct goals on the selected A3 graph. |
 | BFS | Search the same kind of state space by increasing path depth | Simple and gives a shortest path when every transition has equal cost; useful as a reference on small cases | State-space growth can be high, especially with multiple robots and caps. Use it for small layouts and verification. |
 | Finite State Machine (FSM) | Control task phases: observe, plan, execute, post-push barrier, recover, refill, replan, complete, hold | Makes recovery and refill transitions explicit and inspectable | FSM is not a path-search algorithm. It should call A* or BFS for a phase's Pocketbot plan. |
 
@@ -44,6 +44,7 @@ pocketbot_path_planner_v2/
     │       │   └── transitions.py
     │       ├── algorithms/
     │       │   ├── astar.py     # A* search backend
+    │       │   ├── heuristic.py # Push distances and deadlock checks
     │       │   ├── bfs.py       # BFS reference/search backend
     │       │   └── task_fsm.py  # phase, barrier, recovery and refill flow
     │       ├── service.py       # selects a backend and plans one phase
@@ -93,7 +94,7 @@ All endpoints use `schema_version: 2`. Errors return stable codes and human-read
 
 - Share a small search interface: input state, goals, transition provider and cancellation/limit options; return status, plan, predicted states, expanded count and diagnostics.
 - BFS is the simple shortest-path reference for small cases.
-- A* is an optimisation only after its heuristic is shown admissible for each field graph and supported robot count.
+- A* estimates remaining pushes on an empty field. Every real solution needs at least that many actions, even with multiple robots.
 - Keep cost assumptions explicit; if motion types are not equal-cost, use a weighted shortest-path method such as Dijkstra rather than plain BFS.
 
 ### `path_planner/.../algorithms/task_fsm.py`

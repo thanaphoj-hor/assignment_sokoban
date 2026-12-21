@@ -1,4 +1,4 @@
-"""A* backend. Uses a zero heuristic until a safe field-specific heuristic exists."""
+"""A* backend. Uses a minimum-cost assignment of caps to distinct goals."""
 from .search import astar
 
 __all__ = ["astar"]

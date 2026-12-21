@@ -21,7 +21,7 @@
         <div class="card shadow-sm"><div class="card-body p-4">
           <h2 id="setup-title" class="h5 mb-3">Plan a phase</h2>
           <div class="mb-3"><label for="field" class="form-label">A3 field pattern</label><select id="field" class="form-select"><option value="A3_3X4">3 × 4 A3</option><option value="A3_3X5">3 × 5 A3</option></select></div>
-          <div class="mb-3"><label for="algorithm" class="form-label">Search algorithm</label><select id="algorithm" class="form-select"><option value="astar">A* (h = 0 baseline)</option><option value="bfs">BFS</option></select><div class="form-text">FSM coordinates recovery and refill states; it is not a path search.</div></div>
+          <div class="mb-3"><label for="algorithm" class="form-label">Search algorithm</label><select id="algorithm" class="form-select"><option value="astar">A* (minimum push distance)</option><option value="bfs">BFS</option></select><div class="form-text">FSM coordinates recovery and refill states; it is not a path search.</div></div>
           <input id="remaining" type="hidden" value="0">
           <div class="mb-3"><label for="petoi-start-node" class="form-label">Petoi start when ID 10 is absent</label><input id="petoi-start-node" class="form-control" value="p01" placeholder="p01"><div id="petoi-start-help" class="form-text">Expanded grid nodes: p01–p30.</div></div>
           <input id="caps" type="hidden" value="">
@@ -79,6 +79,6 @@
       </section>
     </div>
   </main>
-  <script type="module" src="app.js?v=vision-35"></script>
+  <script type="module" src="app.js?v=vision-36"></script>
 </body>
 </html>

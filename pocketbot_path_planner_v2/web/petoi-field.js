@@ -41,7 +41,15 @@ export function virtualFrame(field,pitch=120) {
   };
 }
 
-export function drawPerimeter(ctx,field,project,visibility,pose,live=false) {
+// Extend the same paper-to-camera transform through the virtual perimeter.
+// The corners can fall outside the sensor. Unsampled pixels stay transparent.
+export function virtualCorners(frame,project) {
+  const {width,height,ox,oy,pageWidth,pageHeight}=frame;
+  return [[0,0],[width-1,0],[width-1,height-1],[0,height-1]].map(([x,y])=>
+    project((x-ox)/pageWidth,(y-oy)/pageHeight));
+}
+
+export function drawPerimeter(ctx,field,project,visibility,pose,live=false,showTag=false) {
   const {width,height}=extendedGridSize(field);
   const outer=(x,y)=>x===0 || y===0 || x===width-1 || y===height-1;
   const at=(x,y)=>{
@@ -64,6 +72,13 @@ export function drawPerimeter(ctx,field,project,visibility,pose,live=false) {
       ctx.lineTo(b.x,b.y);
     }
   }
+  if (showTag) {
+    ctx.strokeStyle='rgba(255,255,255,.85)';
+    ctx.lineWidth=unit*.055;
+    ctx.stroke();
+    ctx.strokeStyle='#66758b';
+    ctx.lineWidth=unit*.024;
+  }
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.textAlign='center';
@@ -81,10 +96,19 @@ export function drawPerimeter(ctx,field,project,visibility,pose,live=false) {
     ctx.strokeStyle='white';
     ctx.lineWidth=unit*.025;
     ctx.beginPath();
-    ctx.arc(a.x,a.y,unit*(active ? .18 : .078),0,Math.PI*2);
-    ctx.fill();
-    ctx.stroke();
-    const ty=a.y+unit*(pose?.heading==='S' && active ? -.32 : .31);
+    if (showTag && active) {
+      ctx.arc(a.x,a.y,unit*.29,0,Math.PI*2);
+      ctx.stroke();
+      ctx.strokeStyle=ctx.fillStyle;
+      ctx.lineWidth=unit*.04;
+      ctx.stroke();
+      ctx.strokeStyle='white';
+    } else {
+      ctx.arc(a.x,a.y,unit*(active ? .18 : .078),0,Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    const ty=a.y+unit*(showTag && active ? (y===0 ? .38 : -.38) : pose?.heading==='S' && active ? -.32 : .31);
     ctx.lineWidth=font*.28;
     const label=petoiLabel(field,{x,y});
     ctx.strokeText(label,a.x,ty);

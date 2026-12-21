@@ -36,7 +36,13 @@
           <div class="d-flex align-items-center justify-content-between mb-3"><div><h2 class="h5 mb-1">Field camera</h2><p class="small text-secondary mb-0">Live webcam view and still capture for the field.</p></div><span id="camera-status" class="badge text-bg-secondary">Camera off</span></div>
           <div class="row g-2 align-items-end mb-3"><div class="col-sm"><label class="form-label" for="camera-device">Webcam</label><select id="camera-device" class="form-select"><option value="">Default camera</option></select></div><div class="col-auto d-flex flex-wrap gap-2"><button id="camera-start" class="btn btn-primary">Start live view</button><button id="camera-capture" class="btn btn-outline-primary" disabled>Capture field + caps</button><button id="camera-stop" class="btn btn-outline-secondary" disabled>Stop</button></div></div>
           <div class="camera-tabs d-flex flex-wrap gap-2 mb-2" role="tablist" aria-label="Camera view"><button id="camera-tab-live" class="btn btn-sm btn-primary" role="tab" aria-selected="true">Live webcam</button><button id="camera-tab-field" class="btn btn-sm btn-outline-primary" role="tab" aria-selected="false">Field only · cut background</button><button id="camera-tab-grid" class="btn btn-sm btn-outline-primary" role="tab" aria-selected="false">Field only · live grid</button><button id="camera-tab-petoi" class="btn btn-sm btn-outline-primary" role="tab" aria-selected="false">Petoi virtual field</button></div>
-          <div id="petoi-readout" class="small fw-semibold mb-2" aria-live="polite" hidden></div>
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div id="petoi-readout" class="small fw-semibold mb-2" aria-live="polite" hidden></div>
+            <div id="petoi-video-control" class="form-check form-switch small mb-2" hidden>
+              <input id="petoi-video" class="form-check-input" type="checkbox" role="switch" checked>
+              <label class="form-check-label" for="petoi-video">Live camera around field</label>
+            </div>
+          </div>
           <div class="camera-frame"><video id="field-camera" autoplay muted playsinline aria-label="Live field camera"></video><canvas id="robot-live-overlay" aria-hidden="true" hidden></canvas><canvas id="field-live-only" aria-label="Live field cutout" hidden></canvas><canvas id="field-live-grid" aria-label="Live webcam with field grid overlay" hidden></canvas><div id="camera-placeholder" class="camera-placeholder">Start the webcam to view the field.</div></div>
           <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2"><div id="field-cutout-status" class="small text-secondary">Click the paper corners clockwise to map the field. The selected area will highlight blue.</div><button id="field-corners-clear" class="btn btn-sm btn-outline-secondary" disabled>Clear corners</button></div>
           <div id="capture-preview" class="capture-preview mt-3" hidden><div class="d-flex align-items-center justify-content-between mb-2"><span id="capture-time" class="small fw-semibold">Captured field</span><div class="d-flex gap-2"><button id="capture-make-grid" class="btn btn-sm btn-outline-primary">Create grid from image</button><button id="capture-retake" class="btn btn-sm btn-outline-secondary">Retake</button></div></div><canvas id="field-capture" aria-label="Captured field image"></canvas><div id="capture-grid-result" class="mt-2" hidden><div class="small fw-semibold mb-1">Rectified field with grid</div><canvas id="field-capture-grid" aria-label="Perspective corrected field with grid overlay"></canvas></div></div>
@@ -57,7 +63,11 @@
               <h3 class="h6 fw-bold mt-2 mb-1" id="hand-title"></h3>
               <p class="small mb-2" id="hand-detail"></p>
             </div>
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <div id="auto-next-control" class="form-check form-switch small me-auto mb-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="auto-next" checked>
+                <label class="form-check-label" for="auto-next">Auto next on green</label>
+              </div>
               <button id="hand-back" type="button" class="btn btn-sm btn-outline-secondary">Back</button>
               <button id="hand-next" type="button" class="btn btn-sm btn-danger flex-grow-1">Done · Next</button>
             </div>
@@ -69,6 +79,6 @@
       </section>
     </div>
   </main>
-  <script type="module" src="app.js?v=vision-33"></script>
+  <script type="module" src="app.js?v=vision-35"></script>
 </body>
 </html>

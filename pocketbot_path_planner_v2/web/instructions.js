@@ -61,7 +61,7 @@ export function petoiInstruction(from, next) {
     const action=event==='pick' ? 'Grip' : 'Release';
     step.path.push({from:to,to:capTo});
     step.title=`Petoi 10 · ${action} cap at ${capTo}`;
-    step.detail=`Stay at ${to} facing ${labels[facing]}. Confirm the gripper action manually.`;
+    step.detail=`Stay at ${to} facing ${labels[facing]}. Keep the cap visible at ${capTo}. The camera checks positions only.`;
   } else {
     step.path.push({from,to});
     if (capTo) step.path.push({from:capFrom,to:capTo});

@@ -1,5 +1,5 @@
-import { extendedGridSize, petoiLabel, petoiPoint, fieldPosition, virtualFrame, drawPerimeter } from './petoi-field.js?v=6';
-import { instructions, motion, guideLines, cameraCheck, petoiInstruction, pocketbotSteps } from './instructions.js?v=3';
+import { extendedGridSize, petoiLabel, petoiPoint, fieldPosition, virtualFrame, virtualCorners, drawPerimeter } from './petoi-field.js?v=7';
+import { instructions, motion, guideLines, cameraCheck, petoiInstruction, pocketbotSteps } from './instructions.js?v=4';
 import { grayscale, printedTags, detectCaps, Tracks, layout } from './vision.js?v=6';
 import { Detector } from './vendor/js-aruco3/src/detector.js';
 import { Dictionary } from './vendor/js-aruco3/src/dictionary.js';
@@ -17,6 +17,8 @@ let lastResult = null;
 let playbackTimer = null;
 let playbackState = null;
 let inspectLive = false;
+let liveMatch = null;
+const matchHoldMs = 600;
 let cameraPetoi = null;
 let lastPetoi = null;
 let playbackActions = [];
@@ -157,6 +159,7 @@ function setCameraView(view) {
   }
   $('field-live-grid').setAttribute('aria-label',view==='petoi'?'Petoi virtual field with outer nodes':'Live webcam with field grid overlay');
   const mapped=fieldCorners.length===4;
+  $('petoi-video-control').hidden=view!=='petoi' || !cameraStream || !mapped;
   $('field-cutout-status').textContent=!cameraStream && view==='petoi'
     ? 'Preview · Click an outer node to set the simulated Petoi start. Start the webcam to use a tag.'
     : !cameraStream ? 'Start live view first.'
@@ -227,7 +230,10 @@ function nextInstruction(field) {
 
 function renderInstructions(step) {
   $('hand-guide').hidden=!playbackState || !!playbackTimer;
-  if ($('hand-guide').hidden) return;
+  if ($('hand-guide').hidden) {
+    liveMatch=null;
+    return;
+  }
   const extra=petoiEntryNode ? 0 : petoiActionSequence.length;
   const total=playbackActions.length+extra;
   const number=playbackIndex+extra-(petoiRecoveryPlan ? petoiRoute.length : 0)+1;
@@ -255,6 +261,16 @@ function updateCameraCheck(step) {
       check={match,message:match ? '✓ All goals filled' : 'Check goal positions'};
     }
   }
+  const live=Boolean(step && ready && inspectLive);
+  const automatic=live && $('auto-next').checked;
+  $('auto-next-control').hidden=!live;
+  $('hand-next').hidden=automatic;
+  const action=petoiRecoveryPlan ? petoiRoute[0] : playbackActions[playbackIndex];
+  if (!automatic || !check.match || !action) liveMatch=null;
+  else {
+    if (liveMatch?.action!==action) liveMatch={action,start:null};
+    check.message=step.event ? '✓ Positions match · Advancing…' : '✓ Live match · Advancing…';
+  }
   const status=$('hand-match');
   if (status.textContent!==check.message) status.textContent=check.message;
   status.className=check.match ? 'small text-success fw-semibold' : 'small text-secondary';
@@ -262,6 +278,20 @@ function updateCameraCheck(step) {
   $('board').classList.toggle('matched',check.match);
   $('hand-next').classList.toggle('btn-success',check.match);
   $('hand-next').classList.toggle('btn-danger',!check.match);
+}
+
+// Advance only on a fresh webcam observation, never on a redraw or timer.
+function advanceOnMatch(video) {
+  if (!liveMatch) return;
+  if (video.paused || video.readyState<2 || video.currentTime===liveMatch.frame) {
+    liveMatch.start=null;
+    return;
+  }
+  const now=performance.now();
+  liveMatch.frame=video.currentTime;
+  if (liveMatch.start===null || now-liveMatch.last>matchHoldMs) liveMatch.start=now;
+  liveMatch.last=now;
+  if (now-liveMatch.start>=matchHoldMs) advanceInstruction();
 }
 
 function graphGuide(step,pos) {
@@ -367,7 +397,7 @@ function projectiveTransform(sourcePoints, width, height, from) {
   });
 }
 
-function rectifySelectedField(video, outputWidth, outputHeight) {
+function rectifySelectedField(video, outputWidth, outputHeight, corners=fieldCorners) {
   const canvas = document.createElement('canvas');
   canvas.width = outputWidth; canvas.height = outputHeight;
   const context = canvas.getContext('2d', {willReadFrequently:true});
@@ -377,7 +407,7 @@ function rectifySelectedField(video, outputWidth, outputHeight) {
   sourceContext.drawImage(video, 0, 0);
   const source = sourceContext.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height);
   const output = context.createImageData(outputWidth, outputHeight);
-  const transform = projectiveTransform(fieldCorners, outputWidth, outputHeight);
+  const transform = projectiveTransform(corners, outputWidth, outputHeight);
   if (!transform) return canvas;
   for (let y=0; y<outputHeight; y++) for (let x=0; x<outputWidth; x++) {
     const point = transform(x,y), sx=Math.round(point.x), sy=Math.round(point.y);
@@ -653,6 +683,7 @@ function scanField() {
     capDetections = capTracks.update(caps, c=>c.node, c=>c.node)
       .filter(c=>!occupied.has(c.node)).sort((a,b)=>a.node.localeCompare(b.node));
     syncDetectionsToPlanner();
+    advanceOnMatch(video);
     const otherIds = markers.filter(m => m.id!==10 && !pocketbotIds.has(m.id)).map(m => m.id);
     updateRobotDetectionPanel(otherIds.length ? `ArUco IDs ${otherIds.join(', ')} detected. Expected 10 or 20–22.` : '');
   } catch(error) {
@@ -662,6 +693,7 @@ function scanField() {
 }
 
 function clearDetections() {
+  liveMatch=null;
   lastPetoi=null;
   robotDetections = [];
   capDetections = [];
@@ -690,19 +722,28 @@ function drawVirtualField(video,canvas,field) {
   ctx.fillRect(0,0,canvas.width,canvas.height);
   const current=robotDetections.find(r=>r.id===10 && r.position);
   const tag=current || lastPetoi || {position:petoiPosition,heading:petoiHeading};
-  drawPerimeter(ctx,field,frame.project,video ? visibleOnCamera(video,project) : ()=>true,tag);
-  if (!video) $('petoi-readout').textContent='Simulated Petoi · '+petoiNodeLabel(field,tag.position);
-  // Only the sheet contains camera pixels. All of the perimeter is virtual.
+  const surroundings=video && $('petoi-video').checked;
   const width=Math.round(frame.pageWidth), height=Math.round(frame.pageHeight);
+  if (surroundings) {
+    const corners=virtualCorners(frame,project);
+    ctx.drawImage(rectifySelectedField(video,frame.width,frame.height,corners),0,0);
+  } else if (video) {
+    ctx.drawImage(rectifySelectedField(video,width,height),frame.ox,frame.oy);
+  } else {
+    ctx.fillStyle='white';
+    ctx.fillRect(frame.ox,frame.oy,width,height);
+    $('petoi-readout').textContent='Simulated Petoi · '+petoiNodeLabel(field,tag.position);
+  }
+  drawPerimeter(ctx,field,frame.project,video ? visibleOnCamera(video,project) : ()=>true,tag,false,!!surroundings);
   ctx.save();
   ctx.translate(frame.ox,frame.oy);
-  if (video) ctx.drawImage(rectifySelectedField(video,width,height),0,0);
-  else {
-    ctx.fillStyle='white';
-    ctx.fillRect(0,0,width,height);
-  }
   drawRectifiedGridOverlay(ctx,width,height,field,!!video);
+  if (surroundings && current && !current.node) {
+    // Draw the marker at its measured position, even between grid nodes.
+    drawMarkerOverlay(ctx,width,height,[current]);
+  }
   ctx.restore();
+  if (surroundings && current) return;
   if (tag?.position && (tag.position.x===0 || tag.position.y===0 ||
       tag.position.x===field.columns+1 || tag.position.y===field.rows+1)) {
     const {x,y}=tag.position;
@@ -1373,13 +1414,16 @@ $('hand-back').addEventListener('click',()=>{
   inspectLive=live;
   drawBoard();
 });
-$('hand-next').addEventListener('click',()=>{
+function advanceInstruction() {
+  liveMatch=null;
   if (!playbackState || playbackTimer) return;
   if (!petoiRoute.length && playbackIndex>=playbackActions.length) return;
   savePlaybackSnapshot();
   if (petoiRoute.length) advancePetoi();
   else stepPocketbot();
-});
+}
+$('hand-next').addEventListener('click',advanceInstruction);
+$('auto-next').addEventListener('change',drawBoard);
 $('board-switch').addEventListener('click',()=>{
   if (playbackTimer) clearInterval(playbackTimer);
   playbackTimer=null;
@@ -1390,6 +1434,7 @@ $('camera-tab-live').addEventListener('click', () => setCameraView('live'));
 $('camera-tab-field').addEventListener('click', () => setCameraView('field'));
 $('camera-tab-grid').addEventListener('click', () => setCameraView('grid'));
 $('camera-tab-petoi').addEventListener('click', () => setCameraView('petoi'));
+$('petoi-video').addEventListener('change',drawGridLiveFrame);
 $('field-live-only').addEventListener('click', markFieldCorner);
 $('field-live-grid').addEventListener('click', markFieldCorner);
 $('field-corners-clear').addEventListener('click', clearFieldCorners);
